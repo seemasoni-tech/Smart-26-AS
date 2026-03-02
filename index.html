@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart 26AS Auto Downloader</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080c14;
+      --surface: #0e1521;
+      --surface2: #121c2e;
+      --border: rgba(99,179,237,0.12);
+      --accent: #3b82f6;
+      --accent2: #06b6d4;
+      --gold: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --success: #10b981;
+      --error: #ef4444;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(59,130,246,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(6,182,212,0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,179,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,179,237,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59,130,246,0.1);
+      border: 1px solid rgba(59,130,246,0.2);
+      border-radius: 100px;
+      padding: 4px 14px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent2);
+      margin-bottom: 1.2rem;
+      font-weight: 500;
+    }
+
+    .badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 5vw, 2.4rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #e2e8f0 0%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.6rem;
+    }
+
+    h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.6;
+      max-width: 360px;
+      margin: 0 auto 1.5rem;
+      font-weight: 300;
+    }
+
+    .developer-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(245,158,11,0.06);
+      border: 1px solid rgba(245,158,11,0.15);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+    }
+
+    .dev-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold), #f97316);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: #000;
+      font-family: 'Syne', sans-serif;
+    }
+
+    .dev-info { text-align: left; }
+    .dev-name { color: var(--gold); font-weight: 500; font-size: 0.8rem; }
+    .dev-link a {
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .dev-link a:hover { color: var(--accent2); }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), transparent);
+    }
+
+    /* Year row */
+    .year-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+
+    .select-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.875rem;
+      padding: 10px 36px 10px 12px;
+      appearance: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    select:focus { outline: none; border-color: var(--accent); }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 12px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    /* Form */
+    .field { margin-bottom: 1.1rem; }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 12px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 11px 12px 11px 36px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+    }
+
+    input::placeholder { color: var(--muted); font-size: 0.85rem; }
+
+    .eye-btn {
+      position: absolute;
+      right: 10px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--muted); cursor: pointer;
+      font-size: 14px; padding: 4px;
+      transition: color 0.2s;
+    }
+    .eye-btn:hover { color: var(--text); }
+
+    /* Multi-year checkbox */
+    .multi-year {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .multi-year input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px; height: 14px;
+    }
+
+    /* GO Button */
+    .btn-go {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 13px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn-go:hover { opacity: 0.92; }
+    .btn-go:active { transform: scale(0.99); }
+    .btn-go:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-go::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+      pointer-events: none;
+    }
+
+    /* Security note */
+    .security-note {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 1rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: rgba(16,185,129,0.05);
+      border: 1px solid rgba(16,185,129,0.12);
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+
+    .security-note .dot { color: var(--success); font-size: 10px; }
+
+    /* Progress Section */
+    #progress-section {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    .progress-bar-wrap {
+      background: var(--surface2);
+      border-radius: 100px;
+      height: 4px;
+      overflow: hidden;
+      margin-bottom: 1.2rem;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 100px;
+      width: 0%;
+      transition: width 0.5s ease;
+    }
+
+    .steps { display: flex; flex-direction: column; gap: 8px; }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      transition: color 0.3s;
+    }
+
+    .step.active { color: var(--text); }
+    .step.done { color: var(--success); }
+
+    .step-icon {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px;
+      flex-shrink: 0;
+      transition: all 0.3s;
+    }
+
+    .step.active .step-icon {
+      border-color: var(--accent);
+      color: var(--accent);
+      animation: spin-border 1.5s linear infinite;
+    }
+
+    .step.done .step-icon {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    @keyframes spin-border {
+      0% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
+      50% { box-shadow: 0 0 0 3px rgba(59,130,246,0); }
+      100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+    }
+
+    /* Download button */
+    .btn-download {
+      display: none;
+      width: 100%;
+      margin-top: 1.2rem;
+      background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 12px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-download:hover { opacity: 0.9; }
+
+    /* Error */
+    .error-msg {
+      display: none;
+      margin-top: 0.8rem;
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: #fca5a5;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 2rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+
+
+    @media (max-width: 480px) {
+      .card { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="badge">Secure Automation</div>
+    <h1>Smart <span>26AS</span><br/>Auto Downloader</h1>
+    <p class="subtitle">Convert Income Tax Form 26AS into fully editable Excel with complete section-wise breakdown</p>
+    <div class="developer-card">
+      <div class="dev-avatar">SS</div>
+      <div class="dev-info">
+        <div class="dev-name">Seema Soni</div>
+        <div class="dev-link"><a href="https://www.linkedin.com/in/seema-soni/" target="_blank">linkedin.com/in/seema-soni ↗</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Card -->
+  <div class="card">
+
+    <!-- Year Selection -->
+    <div class="year-row">
+      <div class="select-wrap">
+        <label>Assessment Year</label>
+        <select id="ay-select">
+          <option value="2024-25">AY 2024–25</option>
+          <option value="2023-24">AY 2023–24</option>
+          <option value="2022-23">AY 2022–23</option>
+          <option value="2021-22">AY 2021–22</option>
+          <option value="2020-21">AY 2020–21</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="multi-year">
+      <input type="checkbox" id="multi-year-cb"/>
+      Enable multi-year batch download
+    </label>
+
+    <!-- Login Form -->
+    <div id="login-form">
+      <div class="field">
+        <label>Income Tax Login ID (PAN / User ID)</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" id="login-id" placeholder="Enter PAN or User ID" autocomplete="off"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="password" placeholder="Enter your password"/>
+          <button class="eye-btn" onclick="togglePwd()" id="eye-btn">👁</button>
+        </div>
+      </div>
+
+      <button class="btn-go" id="btn-go" onclick="startProcess()">
+        GO — Extract 26AS
+      </button>
+
+      <div class="security-note">
+        <span class="dot">●</span>
+        Secure Processing — No credentials stored. Session auto-destroyed post-download.
+      </div>
+
+      <div class="error-msg" id="error-msg"></div>
+    </div>
+
+    <!-- Progress Section -->
+    <div id="progress-section">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+
+      <div class="steps">
+        <div class="step" id="step-login">
+          <div class="step-icon" id="si-login">1</div>
+          <span>Authenticating with Income Tax Portal...</span>
+        </div>
+        <div class="step" id="step-fetch">
+          <div class="step-icon" id="si-fetch">2</div>
+          <span>Fetching 26AS Data</span>
+        </div>
+        <div class="step" id="step-parse">
+          <div class="step-icon" id="si-parse">3</div>
+          <span>Parsing & Structuring Entries</span>
+        </div>
+        <div class="step" id="step-excel">
+          <div class="step-icon" id="si-excel">4</div>
+          <span>Generating Excel Workbook</span>
+        </div>
+      </div>
+
+      <button class="btn-download" id="btn-download">
+        ⬇ Download Excel File
+      </button>
+
+      <div class="error-msg" id="prog-error"></div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    © 2025 Smart 26AS Auto Downloader &nbsp;•&nbsp; This tool is not affiliated with the Income Tax Department
+  </div>
+</div>
+
+
+
+<script>
+  function togglePwd() {
+    const p = document.getElementById('password');
+    p.type = p.type === 'password' ? 'text' : 'password';
+  }
+
+  function setStep(id, state) {
+    const el = document.getElementById(id);
+    const si = document.getElementById('si-' + id.replace('step-', ''));
+    el.className = 'step ' + state;
+    if (state === 'done') si.textContent = '✓';
+    else if (state === 'active') si.textContent = '⟳';
+  }
+
+  function setProgress(pct) {
+    document.getElementById('progress-bar').style.width = pct + '%';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('prog-error');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+  }
+
+  async function startProcess() {
+    const loginId = document.getElementById('login-id').value.trim();
+    const password = document.getElementById('password').value;
+    const ay = document.getElementById('ay-select').value;
+    const errEl = document.getElementById('error-msg');
+
+    if (!loginId) { errEl.textContent = 'Please enter your Login ID'; errEl.style.display = 'block'; return; }
+    if (!password) { errEl.textContent = 'Please enter your Password'; errEl.style.display = 'block'; return; }
+    errEl.style.display = 'none';
+
+    document.getElementById('btn-go').disabled = true;
+    document.getElementById('btn-go').textContent = 'Processing...';
+    document.getElementById('progress-section').style.display = 'block';
+
+    setStep('step-login', 'active');
+    setProgress(15);
+
+    try {
+      // Step 1: Login
+      const initRes = await fetch('/api/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginId, password, ay })
+      });
+      const initData = await initRes.json();
+
+      if (!initData.success) { showError(initData.message || 'Login failed'); resetBtn(); return; }
+
+      setStep('step-login', 'done');
+      setProgress(35);
+
+      // Step 2: Fetch 26AS
+      setStep('step-fetch', 'active');
+      const fetchRes = await fetch('/api/fetch-26as', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: initData.sessionId, ay })
+      });
+      const fetchData = await fetchRes.json();
+      if (!fetchData.success) { showError(fetchData.message || 'Failed to fetch 26AS data'); resetBtn(); return; }
+
+      setStep('step-fetch', 'done');
+      setProgress(65);
+
+      // Step 3: Parse
+      setStep('step-parse', 'active');
+      await sleep(600);
+      setStep('step-parse', 'done');
+      setProgress(80);
+
+      // Step 4: Excel
+      setStep('step-excel', 'active');
+      const xlRes = await fetch('/api/generate-excel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: initData.sessionId, ay, pan: loginId.toUpperCase() })
+      });
+
+      if (!xlRes.ok) { showError('Excel generation failed'); resetBtn(); return; }
+
+      setStep('step-excel', 'done');
+      setProgress(100);
+
+      // Trigger download
+      const blob = await xlRes.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ayFile = ay.replace('-', '_');
+      a.download = `26AS_${loginId.toUpperCase()}_${ayFile}.xlsx`;
+
+      const btn = document.getElementById('btn-download');
+      btn.style.display = 'flex';
+      btn.onclick = () => { a.click(); };
+
+    } catch(e) {
+      showError('Connection error: ' + e.message);
+      resetBtn();
+    }
+  }
+
+  function resetBtn() {
+    const btn = document.getElementById('btn-go');
+    btn.disabled = false;
+    btn.textContent = 'GO — Extract 26AS';
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "smart-26as-downloader",
+  "version": "1.0.0",
+  "description": "Smart 26AS Auto Downloader — Developed by Seema Soni",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "install:browsers": "npx puppeteer browsers install chrome"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.18.3",
+    "express-rate-limit": "^7.2.0",
+    "helmet": "^7.1.0",
+    "puppeteer": "^22.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "author": "Seema Soni"
+}
