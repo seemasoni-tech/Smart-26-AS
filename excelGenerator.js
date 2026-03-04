@@ -77,7 +77,7 @@ function createSummarySheet(wb, data, { ay, pan }) {
     alignment: { horizontal: 'center', vertical: 'middle' }
   });
 
-  mergeCellBlock(ws, 3, 1, 3, 4, `PAN: ${pan}   |   Assessment Year: ${ay}   |   Generated: ${new Date().toLocaleDateString('en-IN')}`, {
+  mergeCellBlock(ws, 3, 1, 3, 4, `PAN: ${pan}   |   Financial Year: ${ay}   |   Data up to: ${data.dataUpTo || new Date().toLocaleDateString('en-IN')}   |   Generated: ${new Date().toLocaleDateString('en-IN')}`, {
     font: { size: 10, color: { argb: 'AAAAAA' }, italic: true },
     fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: '0D1117' } },
     alignment: { horizontal: 'center' }
@@ -252,7 +252,7 @@ function createDataSheet(wb, sheetName, rows, columns, headerColor) {
 // ─── Column Definitions ───────────────────────────────────────────────────────
 function getTDSColumns() {
   return [
-    { header: 'Assessment Year',    key: 'ay',     width: 16 },
+    { header: 'Financial Year',    key: 'ay',     width: 16 },
     { header: 'Deductor Name',      key: 'name',   width: 32 },
     { header: 'TAN',                key: 'tan',    width: 14 },
     { header: 'PAN of Deductee',    key: 'pan',    width: 16 },
@@ -269,7 +269,7 @@ function getTDSColumns() {
 
 function getTCSColumns() {
   return [
-    { header: 'Assessment Year',    key: 'ay',   width: 16 },
+    { header: 'Financial Year',    key: 'ay',   width: 16 },
     { header: 'Collector Name',     key: 'name', width: 32 },
     { header: 'TAN',                key: 'tan',  width: 14 },
     { header: 'Section',            key: 'sec',  width: 10 },
@@ -284,7 +284,7 @@ function getTCSColumns() {
 
 function getChallanColumns() {
   return [
-    { header: 'Assessment Year',    key: 'ay',    width: 16 },
+    { header: 'Financial Year',    key: 'ay',    width: 16 },
     { header: 'BSR Code',           key: 'bsr',   width: 12 },
     { header: 'Challan Serial No',  key: 'csn',   width: 18 },
     { header: 'Date of Deposit',    key: 'date',  width: 16 },
@@ -299,7 +299,7 @@ function getChallanColumns() {
 
 function getRefundColumns() {
   return [
-    { header: 'Assessment Year',     key: 'ay',   width: 16 },
+    { header: 'Financial Year',     key: 'ay',   width: 16 },
     { header: 'Refund Issued',       key: 'date', width: 16 },
     { header: 'Mode',                key: 'mode', width: 12 },
     { header: 'Amount (₹)',          key: 'amt',  width: 16, isCurrency: true },
