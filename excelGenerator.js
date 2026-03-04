@@ -1,385 +1,352 @@
 /**
- * excelGenerator.js — Generates structured Excel workbook from 26AS data
- * Uses ExcelJS for professional formatting with freeze panes, filters, colors.
+ * excelGenerator.js
+ * Generates clean formatted Excel from scraped 26AS data
  */
-
 const ExcelJS = require('exceljs');
 
-// ─── Theme Colors ─────────────────────────────────────────────────────────────
-const COLORS = {
-  headerBg:     '1E3A5F',
-  headerFont:   'FFFFFF',
-  subHeaderBg:  '2D5F8A',
-  altRow:       'EBF3FB',
-  borderColor:  'B8CCE4',
-  summaryBg:    'D6E4F0',
-  accentGold:   'F59E0B',
-  successGreen: '10B981',
-  warnYellow:   'FEF3C7',
-  errorRed:     'FEE2E2',
-  totalRowBg:   '1E3A5F',
-  totalRowFont: 'FFFFFF',
+// ── Styles ─────────────────────────────────────────────────────────────────
+const S = {
+  HDR_DARK:  '1E3A5F',
+  HDR_MID:   '2E5F8A',
+  HDR_GOLD:  'C8960C',
+  ALT:       'EBF3FB',
+  TOTAL:     'FFF9C4',
+  RED:       'FFEBEE',
+  GREEN:     'E8F5E9',
+  WHITE:     'FFFFFFFF',
 };
 
-/**
- * Generate complete Excel workbook
- * @param {Object} data - Scraped 26AS data
- * @param {Object} meta - { ay, pan }
- * @returns {Buffer} - Excel file buffer
- */
-async function generate(data, { ay, pan }) {
+function hdrFont(sz=11,color='FFFFFFFF') { return { name:'Arial', size:sz, bold:true, color:{argb:color} }; }
+function bodyFont(sz=10,bold=false,color='FF000000') { return { name:'Arial', size:sz, bold, color:{argb:color} }; }
+function fill(hex) { return { type:'pattern', pattern:'solid', fgColor:{argb: hex.startsWith('FF') ? hex : 'FF'+hex } }; }
+function ctr(wrap=false) { return { horizontal:'center', vertical:'middle', wrapText:wrap }; }
+function lft() { return { horizontal:'left', vertical:'middle' }; }
+function rgt() { return { horizontal:'right', vertical:'middle' }; }
+function border() {
+  const s = { style:'thin', color:{argb:'FFCCCCCC'} };
+  return { left:s, right:s, top:s, bottom:s };
+}
+
+function applyHdr(row, bg=S.HDR_DARK) {
+  row.eachCell(c => {
+    c.font = hdrFont();
+    c.fill = fill(bg);
+    c.alignment = ctr(true);
+    c.border = border();
+  });
+  row.height = 28;
+}
+
+function applyBody(row, alt=false, rightCols=[]) {
+  const bg = alt ? S.ALT : S.WHITE;
+  row.eachCell((c,ci) => {
+    c.font = bodyFont();
+    c.fill = fill(bg);
+    c.alignment = rightCols.includes(ci) ? rgt() : lft();
+    c.border = border();
+  });
+  row.height = 18;
+}
+
+function applyTotal(row, rightCols=[]) {
+  row.eachCell((c,ci) => {
+    c.font = bodyFont(10,true,'FF000000');
+    c.fill = fill(S.TOTAL);
+    c.alignment = rightCols.includes(ci) ? rgt() : lft();
+    c.border = border();
+  });
+  row.height = 20;
+}
+
+function inrFmt(ws, row, cols) {
+  cols.forEach(c => {
+    const cell = row.getCell(c);
+    if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+async function generateExcel(data) {
   const wb = new ExcelJS.Workbook();
+  wb.creator = 'Smart 26AS Tool';
+  wb.created = new Date();
 
-  wb.creator   = 'Smart 26AS Auto Downloader | Seema Soni';
-  wb.created   = new Date();
-  wb.modified  = new Date();
-  wb.company   = 'Smart 26AS Tool';
-  wb.subject   = `Form 26AS — ${pan} — AY ${ay}`;
-  wb.keywords  = '26AS, TDS, Income Tax';
+  const {
+    pan = '', assessee = '', fy = '', assessmentYear = '', updatedOn = '',
+    deductors = [], transactions = [], tcs = [], refunds = []
+  } = data;
 
-  // ── Sheet 1: Summary Dashboard ──────────────────────────────────────────────
-  createSummarySheet(wb, data, { ay, pan });
+  const totalTDS     = deductors.reduce((s,d) => s + (d.tds||0), 0);
+  const totalDeposit = deductors.reduce((s,d) => s + (d.deposited||0), 0);
 
-  // ── Sheet 2: TDS Salary ──────────────────────────────────────────────────────
-  createDataSheet(wb, 'TDS Salary', data.tdsSalary, getTDSColumns(), COLORS.headerBg);
+  // ── Sheet 1: Summary Dashboard ─────────────────────────────────────────────
+  const s1 = wb.addWorksheet('Summary Dashboard');
+  s1.views = [{ showGridLines: false }];
+  s1.columns = [
+    { width:6 }, { width:40 }, { width:16 }, { width:22 }, { width:22 }, { width:18 }
+  ];
 
-  // ── Sheet 3: TDS Non Salary ──────────────────────────────────────────────────
-  createDataSheet(wb, 'TDS Non-Salary', data.tdsNonSalary, getTDSColumns(), '1A3A6C');
+  // Title
+  s1.mergeCells('A1:F1');
+  const t1 = s1.getCell('A1');
+  t1.value = 'FORM 26AS — ANNUAL TAX STATEMENT';
+  t1.font = hdrFont(15);
+  t1.fill = fill(S.HDR_DARK);
+  t1.alignment = ctr();
+  s1.getRow(1).height = 38;
 
-  // ── Sheet 4: TCS ─────────────────────────────────────────────────────────────
-  createDataSheet(wb, 'TCS', data.tcs, getTCSColumns(), '1F4E79');
+  // Sub-header
+  s1.mergeCells('A2:F2');
+  const sub = s1.getCell('A2');
+  sub.value = `PAN: ${pan}   |   Name: ${assessee}   |   FY: ${fy}   |   AY: ${assessmentYear}   |   Data as on: ${updatedOn || new Date().toLocaleDateString('en-IN')}`;
+  sub.font = hdrFont(10);
+  sub.fill = fill(S.HDR_MID);
+  sub.alignment = ctr();
+  s1.getRow(2).height = 22;
 
-  // ── Sheet 5: Advance Tax ─────────────────────────────────────────────────────
-  createDataSheet(wb, 'Advance Tax', data.advanceTax, getChallanColumns(), '0F3460');
+  // Section break
+  s1.mergeCells('A3:F3');
+  s1.getRow(3).height = 10;
 
-  // ── Sheet 6: Self Assessment ─────────────────────────────────────────────────
-  createDataSheet(wb, 'Self Assessment Tax', data.selfAssessment, getChallanColumns(), '16213E');
+  // Quick totals banner
+  s1.mergeCells('A4:B4');
+  const qh1 = s1.getCell('A4');
+  qh1.value = `Total Deductors: ${deductors.length}`;
+  qh1.font = bodyFont(11, true, 'FF1E3A5F');
+  qh1.fill = fill(S.GREEN);
+  qh1.alignment = ctr();
+  s1.getRow(4).height = 24;
 
-  // ── Sheet 7: Refunds ─────────────────────────────────────────────────────────
-  createDataSheet(wb, 'Refunds', data.refunds, getRefundColumns(), '003049');
+  s1.mergeCells('C4:D4');
+  const qh2 = s1.getCell('C4');
+  qh2.value = `Total TDS Deducted: ₹${totalTDS.toLocaleString('en-IN')}`;
+  qh2.font = bodyFont(11, true, 'FF1E3A5F');
+  qh2.fill = fill(S.GREEN);
+  qh2.alignment = ctr();
 
-  const buffer = await wb.xlsx.writeBuffer();
-  return buffer;
-}
+  s1.mergeCells('E4:F4');
+  const qh3 = s1.getCell('E4');
+  qh3.value = `Total TDS Deposited: ₹${totalDeposit.toLocaleString('en-IN')}`;
+  qh3.font = bodyFont(11, true, 'FF1E3A5F');
+  qh3.fill = fill(S.GREEN);
+  qh3.alignment = ctr();
 
-// ─── Summary Sheet ────────────────────────────────────────────────────────────
-function createSummarySheet(wb, data, { ay, pan }) {
-  const ws = wb.addWorksheet('Summary Dashboard', {
-    views: [{ showGridLines: true }]
+  // Gap
+  s1.mergeCells('A5:F5');
+  s1.getRow(5).height = 8;
+
+  // Section-wise summary header
+  s1.mergeCells('A6:F6');
+  const sh1 = s1.getCell('A6');
+  sh1.value = 'SECTION-WISE TDS SUMMARY (PART-I)';
+  sh1.font = hdrFont(11, 'FFFFFFFF');
+  sh1.fill = fill(S.HDR_GOLD);
+  sh1.alignment = ctr();
+  s1.getRow(6).height = 22;
+
+  const secHdr = s1.addRow(['Section', 'No. of Transactions', 'Total Amount Paid (₹)', 'Total TDS Deducted (₹)', 'Total TDS Deposited (₹)', 'Variance (₹)']);
+  applyHdr(secHdr);
+
+  const bySection = {};
+  transactions.forEach(t => {
+    if (!bySection[t.section]) bySection[t.section] = { count:0, amount:0, tds:0, deposited:0 };
+    bySection[t.section].count++;
+    bySection[t.section].amount    += t.amount;
+    bySection[t.section].tds       += t.tds;
+    bySection[t.section].deposited += t.deposited;
   });
 
-  ws.columns = [{ width: 35 }, { width: 22 }, { width: 22 }, { width: 22 }];
-
-  // Title block
-  mergeCellBlock(ws, 1, 1, 2, 4, `FORM 26AS — SUMMARY DASHBOARD`, {
-    font: { bold: true, size: 16, color: { argb: COLORS.headerFont }, name: 'Calibri' },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerBg } },
-    alignment: { horizontal: 'center', vertical: 'middle' }
+  const secStart = s1.lastRow.number + 1;
+  Object.entries(bySection).sort().forEach(([sec,v], i) => {
+    const variance = v.tds - v.deposited;
+    const r = s1.addRow([sec, v.count, v.amount, v.tds, v.deposited, variance]);
+    applyBody(r, i%2===0, [3,4,5,6]);
+    if (Math.abs(variance) > 1) r.eachCell(c => { c.fill = fill(S.RED); });
+    inrFmt(s1, r, [3,4,5,6]);
+    r.height = 18;
   });
 
-  mergeCellBlock(ws, 3, 1, 3, 4, `PAN: ${pan}   |   Financial Year: ${ay}   |   Data up to: ${data.dataUpTo || new Date().toLocaleDateString('en-IN')}   |   Generated: ${new Date().toLocaleDateString('en-IN')}`, {
-    font: { size: 10, color: { argb: 'AAAAAA' }, italic: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: '0D1117' } },
-    alignment: { horizontal: 'center' }
+  const secEnd = s1.lastRow.number;
+  const stRow = s1.addRow(['TOTAL', `=SUM(B${secStart}:B${secEnd})`, `=SUM(C${secStart}:C${secEnd})`, `=SUM(D${secStart}:D${secEnd})`, `=SUM(E${secStart}:E${secEnd})`, `=SUM(F${secStart}:F${secEnd})`]);
+  applyTotal(stRow, [2,3,4,5,6]);
+  inrFmt(s1, stRow, [3,4,5,6]);
+
+  // Gap
+  s1.addRow([]);
+
+  // Deductor-wise summary header
+  const dh = s1.addRow([]);
+  s1.mergeCells(`A${dh.number}:F${dh.number}`);
+  const dht = s1.getCell(`A${dh.number}`);
+  dht.value = 'DEDUCTOR-WISE SUMMARY (PART-I)';
+  dht.font = hdrFont(11, 'FFFFFFFF');
+  dht.fill = fill(S.HDR_GOLD);
+  dht.alignment = ctr();
+  s1.getRow(dh.number).height = 22;
+
+  const dedHdr = s1.addRow(['Sr.No.', 'Name of Deductor', 'TAN', 'Amount Paid (₹)', 'TDS Deducted (₹)', 'TDS Deposited (₹)']);
+  applyHdr(dedHdr);
+
+  const dedStart = s1.lastRow.number + 1;
+  deductors.forEach((d,i) => {
+    const r = s1.addRow([i+1, d.name, d.tan, d.amount, d.tds, d.deposited]);
+    applyBody(r, i%2===0, [4,5,6]);
+    inrFmt(s1, r, [4,5,6]);
   });
 
-  ws.addRow([]);
+  const dedEnd = s1.lastRow.number;
+  const dtRow = s1.addRow(['', 'GRAND TOTAL', '', `=SUM(D${dedStart}:D${dedEnd})`, `=SUM(E${dedStart}:E${dedEnd})`, `=SUM(F${dedStart}:F${dedEnd})`]);
+  applyTotal(dtRow, [4,5,6]);
+  inrFmt(s1, dtRow, [4,5,6]);
 
-  // ── TDS Summary ──────────────────────────────────────────────────────────────
-  addSectionHeader(ws, 'SECTION-WISE TDS SUMMARY', 4);
+  s1.views = [{ state:'frozen', ySplit:2, showGridLines:false }];
 
-  addHeaderRow(ws, ['Section', 'Deductor Count', 'Total Amount Paid (₹)', 'Total TDS (₹)']);
+  // ── Sheet 2: All TDS Transactions ──────────────────────────────────────────
+  const s2 = wb.addWorksheet('All TDS Transactions');
+  s2.views = [{ showGridLines: false }];
+  s2.columns = [
+    {width:6}, {width:38}, {width:14}, {width:10}, {width:14}, {width:8}, {width:18}, {width:18}, {width:18}
+  ];
 
-  const sectionMap = {};
-  [...data.tdsSalary, ...data.tdsNonSalary].forEach(row => {
-    const sec = row['Section'] || 'Unknown';
-    if (!sectionMap[sec]) sectionMap[sec] = { count: new Set(), amount: 0, tds: 0 };
-    sectionMap[sec].count.add(row['TAN'] || row['Deductor Name']);
-    sectionMap[sec].amount += parseNum(row['Amount Paid (₹)'] || row['Amount Paid']);
-    sectionMap[sec].tds    += parseNum(row['TDS Deducted (₹)'] || row['TDS Deducted']);
+  s2.mergeCells('A1:I1');
+  const t2 = s2.getCell('A1');
+  t2.value = `PART-I: ALL TDS TRANSACTIONS  |  PAN: ${pan}  |  FY: ${fy}  |  AY: ${assessmentYear}`;
+  t2.font = hdrFont(12);
+  t2.fill = fill(S.HDR_DARK);
+  t2.alignment = ctr();
+  s2.getRow(1).height = 32;
+
+  const t2h = s2.addRow(['Sr.No.','Name of Deductor','TAN','Section','Transaction Date','Status','Amount Paid (₹)','TDS Deducted (₹)','TDS Deposited (₹)']);
+  applyHdr(t2h);
+
+  transactions.forEach((t,i) => {
+    const mismatch = Math.abs(t.tds - t.deposited) > 1;
+    const r = s2.addRow([i+1, t.deductor, t.tan, t.section, t.txnDate, t.status, t.amount, t.tds, t.deposited]);
+    applyBody(r, i%2===0, [7,8,9]);
+    if (mismatch) r.eachCell(c => { c.fill = fill(S.RED); });
+    inrFmt(s2, r, [7,8,9]);
   });
 
-  let totalAmt = 0, totalTDS = 0;
-  Object.entries(sectionMap).forEach(([sec, vals], i) => {
-    const r = ws.addRow([sec, vals.count.size, vals.amount, vals.tds]);
-    styleDataRow(r, i, ws);
-    totalAmt += vals.amount;
-    totalTDS += vals.tds;
+  const t2End = s2.lastRow.number;
+  const t2Tot = s2.addRow(['','TOTAL','','','','',
+    `=SUM(G3:G${t2End})`, `=SUM(H3:H${t2End})`, `=SUM(I3:I${t2End})`]);
+  applyTotal(t2Tot, [7,8,9]);
+  inrFmt(s2, t2Tot, [7,8,9]);
+
+  s2.autoFilter = { from:'A2', to:`I${t2End}` };
+  s2.views = [{ state:'frozen', ySplit:2, showGridLines:false }];
+
+  // ── Sheet 3: Deductor-wise Detail ──────────────────────────────────────────
+  const s3 = wb.addWorksheet('Deductor-wise Detail');
+  s3.views = [{ showGridLines: false }];
+  s3.columns = [
+    {width:6}, {width:12}, {width:14}, {width:8}, {width:16}, {width:18}, {width:18}, {width:18}
+  ];
+
+  s3.mergeCells('A1:H1');
+  const t3 = s3.getCell('A1');
+  t3.value = `PART-I: DEDUCTOR-WISE DETAIL  |  PAN: ${pan}  |  FY: ${fy}`;
+  t3.font = hdrFont(12);
+  t3.fill = fill(S.HDR_DARK);
+  t3.alignment = ctr();
+  s3.getRow(1).height = 32;
+
+  // Group transactions by TAN
+  const byTan = {};
+  transactions.forEach(t => {
+    if (!byTan[t.tan]) byTan[t.tan] = [];
+    byTan[t.tan].push(t);
   });
 
-  addTotalRow(ws, ['TOTAL', '', totalAmt, totalTDS]);
-  ws.addRow([]);
+  deductors.forEach((d,di) => {
+    // Deductor header row
+    const dRow = s3.addRow([]);
+    s3.mergeCells(`A${dRow.number}:H${dRow.number}`);
+    const dCell = s3.getCell(`A${dRow.number}`);
+    dCell.value = `  ${di+1}.  ${d.name}   |   TAN: ${d.tan}   |   Total Amount: ₹${(d.amount||0).toLocaleString('en-IN')}   |   TDS Deducted: ₹${(d.tds||0).toLocaleString('en-IN')}   |   TDS Deposited: ₹${(d.deposited||0).toLocaleString('en-IN')}`;
+    dCell.font = hdrFont(10);
+    dCell.fill = fill(S.HDR_MID);
+    dCell.border = border();
+    s3.getRow(dRow.number).height = 20;
 
-  // ── Party-wise Summary ───────────────────────────────────────────────────────
-  addSectionHeader(ws, 'PARTY-WISE TDS SUMMARY (TOP 10)', ws.rowCount + 1);
-  addHeaderRow(ws, ['Deductor Name', 'TAN', 'Total Amount Paid (₹)', 'Total TDS Deducted (₹)']);
+    // Sub-header
+    const subH = s3.addRow(['Sr.No.','Section','Transaction Date','Status','Remarks','Amount Paid (₹)','TDS Deducted (₹)','TDS Deposited (₹)']);
+    applyHdr(subH, '34495E');
 
-  const partyMap = {};
-  [...data.tdsSalary, ...data.tdsNonSalary].forEach(row => {
-    const key = row['TAN'] || row['Deductor Name'] || 'Unknown';
-    if (!partyMap[key]) partyMap[key] = { name: row['Deductor Name'] || key, tan: row['TAN'] || '', amount: 0, tds: 0 };
-    partyMap[key].amount += parseNum(row['Amount Paid (₹)'] || row['Amount Paid']);
-    partyMap[key].tds    += parseNum(row['TDS Deducted (₹)'] || row['TDS Deducted']);
-  });
-
-  Object.entries(partyMap)
-    .sort((a,b) => b[1].tds - a[1].tds)
-    .slice(0, 10)
-    .forEach(([, vals], i) => {
-      const r = ws.addRow([vals.name, vals.tan, vals.amount, vals.tds]);
-      styleDataRow(r, i, ws);
+    const txns = byTan[d.tan] || [];
+    txns.forEach((t,ti) => {
+      const mismatch = Math.abs(t.tds - t.deposited) > 1;
+      const r = s3.addRow([ti+1, t.section, t.txnDate, t.status, t.status==='-'?'-':t.status, t.amount, t.tds, t.deposited]);
+      applyBody(r, ti%2===0, [6,7,8]);
+      if (mismatch) r.eachCell(c => { c.fill = fill(S.RED); });
+      inrFmt(s3, r, [6,7,8]);
     });
-  ws.addRow([]);
 
-  // ── Tax Credit Reconciliation ────────────────────────────────────────────────
-  addSectionHeader(ws, 'TAX CREDIT RECONCILIATION', ws.rowCount + 1);
-
-  const totalTDSSalary    = sumField(data.tdsSalary, 'TDS Deposited (₹)');
-  const totalTDSNonSalary = sumField(data.tdsNonSalary, 'TDS Deposited (₹)');
-  const totalTCS          = sumField(data.tcs, 'TCS Deposited (₹)');
-  const totalAdvance      = sumField(data.advanceTax, 'Total Tax (₹)');
-  const totalSelf         = sumField(data.selfAssessment, 'Total Tax (₹)');
-  const totalRefund       = sumField(data.refunds, 'Amount (₹)');
-  const grossCredit       = totalTDSSalary + totalTDSNonSalary + totalTCS + totalAdvance + totalSelf;
-
-  const reconData = [
-    ['TDS on Salary (Deposited)',        totalTDSSalary],
-    ['TDS Non-Salary (Deposited)',        totalTDSNonSalary],
-    ['TCS (Deposited)',                   totalTCS],
-    ['Advance Tax',                       totalAdvance],
-    ['Self Assessment Tax',               totalSelf],
-    ['Total Tax Credit',                  grossCredit],
-    ['Refunds',                           totalRefund],
-    ['Net Tax Credit (after Refunds)',     grossCredit - totalRefund],
-  ];
-
-  reconData.forEach(([label, val], i) => {
-    const r = ws.addRow([label, '', val, '']);
-    styleDataRow(r, i, ws);
-    if (label.includes('Total') || label.includes('Net')) {
-      r.font = { bold: true };
-      r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.summaryBg } };
-    }
-    formatCurrencyCell(r.getCell(3));
+    // Blank separator
+    s3.addRow([]);
   });
 
-  // Disclaimer
-  ws.addRow([]);
-  const discRow = ws.addRow(['⚠ This tool does not store credentials. Processing happens securely. Data sourced from Income Tax Portal.']);
-  discRow.getCell(1).font = { italic: true, size: 9, color: { argb: '999999' } };
-  ws.mergeCells(`A${discRow.number}:D${discRow.number}`);
-}
+  // ── Sheet 4: TCS ──────────────────────────────────────────────────────────
+  const s4 = wb.addWorksheet('TCS (Part-VI)');
+  s4.views = [{ showGridLines: false }];
+  s4.columns = [{width:6},{width:38},{width:14},{width:10},{width:14},{width:8},{width:18},{width:18},{width:18}];
 
-// ─── Data Sheet ───────────────────────────────────────────────────────────────
-function createDataSheet(wb, sheetName, rows, columns, headerColor) {
-  const ws = wb.addWorksheet(sheetName, {
-    views: [{ state: 'frozen', xSplit: 0, ySplit: 2 }]
-  });
+  s4.mergeCells('A1:F1');
+  const t4 = s4.getCell('A1');
+  t4.value = `PART-VI: TAX COLLECTED AT SOURCE  |  PAN: ${pan}  |  FY: ${fy}`;
+  t4.font = hdrFont(12);
+  t4.fill = fill(S.HDR_DARK);
+  t4.alignment = ctr();
+  s4.getRow(1).height = 32;
 
-  ws.columns = columns.map(c => ({
-    header: '',
-    key: c.key,
-    width: c.width || 18
-  }));
-
-  // Title row
-  const titleRow = ws.getRow(1);
-  ws.mergeCells(`A1:${colLetter(columns.length)}1`);
-  titleRow.getCell(1).value = sheetName.toUpperCase();
-  titleRow.getCell(1).font  = { bold: true, size: 12, color: { argb: 'FFFFFF' }, name: 'Calibri' };
-  titleRow.getCell(1).fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColor } };
-  titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-  titleRow.height = 28;
-
-  // Header row
-  const hRow = ws.getRow(2);
-  columns.forEach((col, i) => {
-    const cell = hRow.getCell(i + 1);
-    cell.value = col.header;
-    cell.font  = { bold: true, color: { argb: 'FFFFFF' }, size: 10 };
-    cell.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.subHeaderBg } };
-    cell.alignment = { horizontal: 'center', wrapText: true };
-    cell.border = {
-      top:    { style: 'thin', color: { argb: COLORS.borderColor } },
-      bottom: { style: 'thin', color: { argb: COLORS.borderColor } },
-      left:   { style: 'thin', color: { argb: COLORS.borderColor } },
-      right:  { style: 'thin', color: { argb: COLORS.borderColor } }
-    };
-  });
-  hRow.height = 32;
-
-  // Auto filter
-  ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: columns.length } };
-
-  // Data rows
-  if (!rows || rows.length === 0) {
-    const r = ws.addRow(['No data available for this section.']);
-    r.getCell(1).font = { italic: true, color: { argb: '999999' } };
-    ws.mergeCells(`A3:${colLetter(columns.length)}3`);
-    return;
+  if (tcs.length > 0) {
+    const t4h = s4.addRow(['Sr.No.','Collector Name','TAN','Amount (₹)','TCS Collected (₹)','TCS Deposited (₹)']);
+    applyHdr(t4h);
+    tcs.forEach((t,i) => {
+      const r = s4.addRow([i+1, t.collector||'', t.tan||'', t.amount||0, t.tcs||0, t.deposited||0]);
+      applyBody(r, i%2===0, [4,5,6]);
+      inrFmt(s4, r, [4,5,6]);
+    });
+  } else {
+    s4.mergeCells('A2:F2');
+    const noData = s4.getCell('A2');
+    noData.value = 'No TCS transactions found for this Assessment Year.';
+    noData.font = bodyFont(10, false, 'FF666666');
+    noData.alignment = ctr();
+    s4.getRow(2).height = 24;
   }
 
-  rows.forEach((row, idx) => {
-    const values = columns.map(col => row[col.header] || row[col.key] || '');
-    const r = ws.addRow(values);
-    styleDataRow(r, idx, ws, columns);
+  // ── Sheet 5: Refunds ──────────────────────────────────────────────────────
+  const s5 = wb.addWorksheet('Refunds (Part-VII)');
+  s5.views = [{ showGridLines: false }];
+  s5.columns = [{width:6},{width:16},{width:14},{width:18},{width:20},{width:18},{width:16}];
 
-    // Conditional: highlight mismatches (TDS Deducted ≠ TDS Deposited)
-    const deducted  = parseNum(row['TDS Deducted (₹)'] || row['TDS Deducted'] || 0);
-    const deposited = parseNum(row['TDS Deposited (₹)'] || row['TDS Deposited'] || 0);
-    if (deducted > 0 && Math.abs(deducted - deposited) > 10) {
-      r.eachCell(cell => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.warnYellow } };
-      });
-    }
-  });
+  s5.mergeCells('A1:F1');
+  const t5 = s5.getCell('A1');
+  t5.value = `PART-VII: PAID REFUNDS  |  PAN: ${pan}  |  FY: ${fy}`;
+  t5.font = hdrFont(12);
+  t5.fill = fill(S.HDR_DARK);
+  t5.alignment = ctr();
+  s5.getRow(1).height = 32;
 
-  // Total row
-  const totalRow = ws.addRow(
-    columns.map(col =>
-      col.isCurrency
-        ? rows.reduce((s, r) => s + parseNum(r[col.header] || r[col.key] || 0), 0)
-        : col.header === columns[0].header ? 'TOTAL' : ''
-    )
-  );
-  totalRow.eachCell((cell, ci) => {
-    cell.font = { bold: true, color: { argb: COLORS.headerFont } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerBg } };
-    if (columns[ci-1]?.isCurrency) formatCurrencyCell(cell);
-  });
-}
-
-// ─── Column Definitions ───────────────────────────────────────────────────────
-function getTDSColumns() {
-  return [
-    { header: 'Financial Year',    key: 'ay',     width: 16 },
-    { header: 'Deductor Name',      key: 'name',   width: 32 },
-    { header: 'TAN',                key: 'tan',    width: 14 },
-    { header: 'PAN of Deductee',    key: 'pan',    width: 16 },
-    { header: 'Section',            key: 'sec',    width: 10 },
-    { header: 'Quarter',            key: 'qtr',    width: 9  },
-    { header: 'Transaction Date',   key: 'date',   width: 16 },
-    { header: 'Amount Paid (₹)',    key: 'amt',    width: 18, isCurrency: true },
-    { header: 'TDS Deducted (₹)',   key: 'dec',    width: 18, isCurrency: true },
-    { header: 'TDS Deposited (₹)',  key: 'dep',    width: 18, isCurrency: true },
-    { header: 'Status',             key: 'status', width: 10 },
-    { header: 'Remarks',            key: 'rem',    width: 22 },
-  ];
-}
-
-function getTCSColumns() {
-  return [
-    { header: 'Financial Year',    key: 'ay',   width: 16 },
-    { header: 'Collector Name',     key: 'name', width: 32 },
-    { header: 'TAN',                key: 'tan',  width: 14 },
-    { header: 'Section',            key: 'sec',  width: 10 },
-    { header: 'Quarter',            key: 'qtr',  width: 9  },
-    { header: 'Transaction Date',   key: 'date', width: 16 },
-    { header: 'Amount Collected (₹)',key: 'amt', width: 20, isCurrency: true },
-    { header: 'TCS Collected (₹)', key: 'col',  width: 18, isCurrency: true },
-    { header: 'TCS Deposited (₹)', key: 'dep',  width: 18, isCurrency: true },
-    { header: 'Status',             key: 'st',   width: 10 },
-  ];
-}
-
-function getChallanColumns() {
-  return [
-    { header: 'Financial Year',    key: 'ay',    width: 16 },
-    { header: 'BSR Code',           key: 'bsr',   width: 12 },
-    { header: 'Challan Serial No',  key: 'csn',   width: 18 },
-    { header: 'Date of Deposit',    key: 'date',  width: 16 },
-    { header: 'Tax Amount (₹)',     key: 'tax',   width: 18, isCurrency: true },
-    { header: 'Surcharge (₹)',      key: 'sur',   width: 15, isCurrency: true },
-    { header: 'Education Cess (₹)', key: 'cess',  width: 18, isCurrency: true },
-    { header: 'Penalty (₹)',        key: 'pen',   width: 14, isCurrency: true },
-    { header: 'Total Tax (₹)',      key: 'total', width: 16, isCurrency: true },
-    { header: 'Remarks',            key: 'rem',   width: 22 },
-  ];
-}
-
-function getRefundColumns() {
-  return [
-    { header: 'Financial Year',     key: 'ay',   width: 16 },
-    { header: 'Refund Issued',       key: 'date', width: 16 },
-    { header: 'Mode',                key: 'mode', width: 12 },
-    { header: 'Amount (₹)',          key: 'amt',  width: 16, isCurrency: true },
-    { header: 'Transaction Reference',key: 'ref', width: 26 },
-  ];
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-function addSectionHeader(ws, text) {
-  const r = ws.addRow([text]);
-  ws.mergeCells(`A${r.number}:D${r.number}`);
-  r.getCell(1).font = { bold: true, size: 11, color: { argb: COLORS.headerFont } };
-  r.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.subHeaderBg } };
-  r.getCell(1).alignment = { horizontal: 'left', indent: 1 };
-  r.height = 22;
-}
-
-function addHeaderRow(ws, headers) {
-  const r = ws.addRow(headers);
-  r.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 10 };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '2D5F8A' } };
-    cell.alignment = { horizontal: 'center' };
-  });
-}
-
-function addTotalRow(ws, values) {
-  const r = ws.addRow(values);
-  r.eachCell((cell, ci) => {
-    cell.font = { bold: true, color: { argb: COLORS.headerFont } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.totalRowBg } };
-    if (ci >= 3) formatCurrencyCell(cell);
-  });
-}
-
-function styleDataRow(r, idx) {
-  const isAlt = idx % 2 === 1;
-  r.eachCell(cell => {
-    if (isAlt) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.altRow } };
-    cell.border = {
-      bottom: { style: 'hair', color: { argb: COLORS.borderColor } },
-      right:  { style: 'hair', color: { argb: COLORS.borderColor } }
-    };
-    cell.font = { size: 10 };
-  });
-}
-
-function formatCurrencyCell(cell) {
-  cell.numFmt = '#,##0.00';
-  cell.alignment = { horizontal: 'right' };
-}
-
-function mergeCellBlock(ws, r1, c1, r2, c2, value, style) {
-  ws.mergeCells(r1, c1, r2, c2);
-  const row = ws.getRow(r1);
-  const cell = row.getCell(c1);
-  cell.value = value;
-  if (style.font)      cell.font      = style.font;
-  if (style.fill)      cell.fill      = style.fill;
-  if (style.alignment) cell.alignment = style.alignment;
-  row.height = 36;
-}
-
-function parseNum(val) {
-  if (typeof val === 'number') return val;
-  return parseFloat(String(val).replace(/[^0-9.-]/g, '')) || 0;
-}
-
-function sumField(arr, field) {
-  return (arr || []).reduce((s, r) => s + parseNum(r[field] || r[field.replace(' (₹)','')] || 0), 0);
-}
-
-function colLetter(n) {
-  let s = '';
-  while (n > 0) {
-    n--;
-    s = String.fromCharCode(65 + (n % 26)) + s;
-    n = Math.floor(n / 26);
+  if (refunds.length > 0) {
+    const t5h = s5.addRow(['Sr.No.','Assessment Year','Mode','Refund Issued Date','Nature','Amount (₹)','Interest (₹)']);
+    applyHdr(t5h);
+    refunds.forEach((r,i) => {
+      const row = s5.addRow([i+1, r.ay||'', r.mode||'', r.issued||'', r.nature||'', r.amount||0, r.interest||0]);
+      applyBody(row, i%2===0, [6,7]);
+      inrFmt(s5, row, [6,7]);
+    });
+  } else {
+    s5.mergeCells('A2:F2');
+    const noData = s5.getCell('A2');
+    noData.value = 'No refunds found for this Assessment Year.';
+    noData.font = bodyFont(10, false, 'FF666666');
+    noData.alignment = ctr();
+    s5.getRow(2).height = 24;
   }
-  return s;
+
+  return await wb.xlsx.writeBuffer();
 }
 
-module.exports = { generate };
+module.exports = { generateExcel };

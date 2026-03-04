@@ -1,255 +1,277 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Smart 26AS Auto Downloader</title>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <title>Smart 26AS Downloader</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --bg: #080c14; --surface: #0e1521; --surface2: #121c2e;
-      --border: rgba(99,179,237,0.12); --accent: #3b82f6; --accent2: #06b6d4;
-      --gold: #f59e0b; --text: #e2e8f0; --muted: #64748b; --success: #10b981;
-    }
-    body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem 1rem; overflow-x:hidden; }
-    body::before { content:''; position:fixed; inset:0; background: radial-gradient(ellipse 80% 50% at 20% 20%,rgba(59,130,246,.07) 0%,transparent 60%), radial-gradient(ellipse 60% 40% at 80% 80%,rgba(6,182,212,.05) 0%,transparent 60%); pointer-events:none; z-index:0; }
-    .grid-bg { position:fixed; inset:0; background-image: linear-gradient(rgba(99,179,237,.03) 1px,transparent 1px), linear-gradient(90deg,rgba(99,179,237,.03) 1px,transparent 1px); background-size:40px 40px; pointer-events:none; z-index:0; }
-    .container { position:relative; z-index:1; width:100%; max-width:480px; }
-    .header { text-align:center; margin-bottom:2rem; }
-    .badge { display:inline-flex; align-items:center; gap:6px; background:rgba(59,130,246,.1); border:1px solid rgba(59,130,246,.2); border-radius:100px; padding:4px 14px; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent2); margin-bottom:1.2rem; font-weight:500; }
-    .badge::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--accent2); animation:pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
-    h1 { font-family:'Syne',sans-serif; font-size:clamp(1.8rem,5vw,2.4rem); font-weight:800; line-height:1.1; letter-spacing:-.02em; background:linear-gradient(135deg,#e2e8f0 0%,#94a3b8 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; margin-bottom:.6rem; }
-    h1 span { background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
-    .subtitle { color:var(--muted); font-size:.875rem; line-height:1.6; max-width:360px; margin:0 auto 1.5rem; font-weight:300; }
-    .author-tab-btn { display:inline-flex; align-items:center; gap:6px; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.2); border-radius:100px; padding:5px 16px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); margin-bottom:1.2rem; font-weight:600; cursor:pointer; transition:all .2s; }
-    .author-tab-btn:hover { background:rgba(245,158,11,.15); }
-    .author-tab-btn::before { content:'👤'; font-size:11px; }
-    .author-popup { display:none; background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.18); border-radius:10px; padding:12px 18px; margin-bottom:1.2rem; text-align:left; }
-    .author-popup.open { display:block; animation:fadeIn .2s ease; }
-    @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
-    .author-popup-name { font-family:'Syne',sans-serif; font-size:.95rem; font-weight:700; color:var(--gold); margin-bottom:5px; }
-    .author-popup-li a { color:var(--accent2); text-decoration:none; font-size:.78rem; border-bottom:1px solid rgba(6,182,212,.3); padding-bottom:1px; }
-    .author-popup-li a:hover { color:#fff; border-color:#fff; }
-    .trust-row { display:flex; justify-content:center; gap:8px; margin-bottom:1.2rem; flex-wrap:wrap; }
-    .trust-badge { display:flex; align-items:center; gap:4px; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.15); border-radius:100px; padding:3px 10px; font-size:.65rem; color:#6ee7b7; font-weight:500; letter-spacing:.04em; }
-    .trust-badge::before { content:'🔒'; font-size:9px; }
-    .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:2rem; position:relative; overflow:hidden; }
-    .card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(59,130,246,.4),transparent); }
-    .year-row { display:flex; gap:10px; margin-bottom:1.25rem; }
-    .select-wrap { flex:1; position:relative; }
-    select { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:.875rem; padding:10px 36px 10px 12px; appearance:none; cursor:pointer; transition:border-color .2s; }
-    select:focus { outline:none; border-color:var(--accent); }
-    .select-wrap::after { content:'▾'; position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:12px; }
-    label { display:block; font-size:.72rem; font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
-    .field { margin-bottom:1.1rem; }
-    .input-wrap { position:relative; }
-    .input-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:14px; pointer-events:none; }
-    input[type="text"], input[type="password"] { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:.9rem; padding:11px 12px 11px 36px; transition:border-color .2s,box-shadow .2s; }
-    input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,.12); }
-    input::placeholder { color:var(--muted); font-size:.85rem; }
-    .eye-btn { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; padding:4px; transition:color .2s; }
-    .eye-btn:hover { color:var(--text); }
-    .multi-year { display:flex; align-items:center; gap:8px; margin-bottom:1.25rem; font-size:.8rem; color:var(--muted); cursor:pointer; }
-    .multi-year input[type="checkbox"] { accent-color:var(--accent); width:14px; height:14px; }
-    .btn-go { width:100%; background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 100%); border:none; border-radius:8px; color:#fff; font-family:'Syne',sans-serif; font-size:1rem; font-weight:700; letter-spacing:.08em; padding:13px; cursor:pointer; position:relative; overflow:hidden; transition:opacity .2s,transform .1s; }
-    .btn-go:hover { opacity:.92; } .btn-go:active { transform:scale(.99); } .btn-go:disabled { opacity:.5; cursor:not-allowed; }
-    .btn-go::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,.1),transparent); pointer-events:none; }
-    .security-note { display:flex; align-items:flex-start; gap:7px; margin-top:1rem; font-size:.72rem; color:var(--muted); background:rgba(16,185,129,.05); border:1px solid rgba(16,185,129,.12); border-radius:6px; padding:8px 10px; line-height:1.5; }
-    .security-note .dot { color:var(--success); font-size:10px; margin-top:2px; flex-shrink:0; }
-    #progress-section { display:none; margin-top:1.5rem; }
-    .progress-bar-wrap { background:var(--surface2); border-radius:100px; height:4px; overflow:hidden; margin-bottom:1.2rem; }
-    .progress-bar { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:100px; width:0%; transition:width .5s ease; }
-    .steps { display:flex; flex-direction:column; gap:8px; }
-    .step { display:flex; align-items:center; gap:10px; font-size:.82rem; color:var(--muted); transition:color .3s; }
-    .step.active { color:var(--text); } .step.done { color:var(--success); }
-    .step-icon { width:20px; height:20px; border-radius:50%; border:1px solid currentColor; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0; transition:all .3s; }
-    .step.active .step-icon { border-color:var(--accent); color:var(--accent); animation:spin-border 1.5s linear infinite; }
-    .step.done .step-icon { background:var(--success); border-color:var(--success); color:#fff; }
-    @keyframes spin-border { 0%{box-shadow:0 0 0 0 rgba(59,130,246,.4)} 50%{box-shadow:0 0 0 3px rgba(59,130,246,0)} 100%{box-shadow:0 0 0 0 rgba(59,130,246,.4)} }
-    .btn-download { display:none; width:100%; margin-top:1.2rem; background:linear-gradient(135deg,var(--success) 0%,#059669 100%); border:none; border-radius:8px; color:#fff; font-family:'Syne',sans-serif; font-size:.9rem; font-weight:700; letter-spacing:.06em; padding:12px; cursor:pointer; align-items:center; justify-content:center; gap:8px; transition:opacity .2s; }
-    .btn-download:hover { opacity:.9; }
-    .error-msg { display:none; margin-top:.8rem; background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.2); border-radius:6px; padding:8px 12px; font-size:.8rem; color:#fca5a5; }
-    .footer { text-align:center; margin-top:1.5rem; font-size:.68rem; color:var(--muted); line-height:1.8; }
-    .footer a { color:var(--muted); text-decoration:none; } .footer a:hover { color:var(--accent2); }
-    @media(max-width:480px){ .card{padding:1.5rem;} }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#080c14;--surface:#0e1521;--surface2:#121c2e;--border:rgba(99,179,237,.12);--accent:#3b82f6;--accent2:#06b6d4;--gold:#f59e0b;--text:#e2e8f0;--muted:#64748b;--success:#10b981;--error:#ef4444}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem;overflow-x:hidden}
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 20%,rgba(59,130,246,.07) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 80%,rgba(6,182,212,.05) 0%,transparent 60%);pointer-events:none;z-index:0}
+    .grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(99,179,237,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(99,179,237,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+    .wrap{position:relative;z-index:1;width:100%;max-width:480px}
+
+    /* Header */
+    .hdr{text-align:center;margin-bottom:2rem}
+    .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);border-radius:100px;padding:4px 14px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);margin-bottom:1.1rem;font-weight:500}
+    .badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent2);animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+    h1{font-family:'Syne',sans-serif;font-size:clamp(1.8rem,5vw,2.4rem);font-weight:800;line-height:1.1;letter-spacing:-.02em;background:linear-gradient(135deg,#e2e8f0,#94a3b8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:.5rem}
+    h1 span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .subtitle{color:var(--muted);font-size:.875rem;line-height:1.6;max-width:370px;margin:0 auto 1.2rem;font-weight:300}
+
+    /* Author tab */
+    .author-tab-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:100px;padding:5px 16px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:600;cursor:pointer;transition:all .2s;margin-bottom:1rem}
+    .author-tab-btn:hover{background:rgba(245,158,11,.15)}
+    .author-tab-btn::before{content:'👤';font-size:11px}
+    .author-popup{display:none;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.18);border-radius:10px;padding:12px 18px;margin-bottom:1rem;text-align:left}
+    .author-popup.open{display:block;animation:fadeIn .2s ease}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+    .author-name{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;color:var(--gold);margin-bottom:5px}
+    .author-li a{color:var(--accent2);text-decoration:none;font-size:.78rem;border-bottom:1px solid rgba(6,182,212,.3);padding-bottom:1px}
+    .author-li a:hover{color:#fff}
+
+    /* Card */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:2rem;position:relative;overflow:hidden}
+    .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(59,130,246,.4),transparent)}
+
+    /* Form */
+    .field{margin-bottom:1.1rem}
+    label.lbl{display:block;font-size:.72rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+    .input-wrap{position:relative}
+    .input-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+    input[type="text"],input[type="password"],select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.9rem;padding:11px 12px 11px 36px;transition:border-color .2s,box-shadow .2s;appearance:none}
+    input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+    input::placeholder{color:var(--muted);font-size:.85rem}
+    .sel-wrap{position:relative}
+    .sel-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:12px}
+    select{padding-right:36px}
+    .eye-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px;transition:color .2s}
+    .eye-btn:hover{color:var(--text)}
+
+    /* Button */
+    .btn-go{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:8px;color:#fff;font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;letter-spacing:.08em;padding:13px;cursor:pointer;position:relative;overflow:hidden;transition:opacity .2s,transform .1s;margin-top:.3rem}
+    .btn-go:hover{opacity:.92}.btn-go:active{transform:scale(.99)}.btn-go:disabled{opacity:.5;cursor:not-allowed}
+
+    /* Security note */
+    .sec-note{display:flex;align-items:flex-start;gap:7px;margin-top:1rem;font-size:.72rem;color:var(--muted);background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.12);border-radius:6px;padding:8px 10px;line-height:1.5}
+    .sec-note .dot{color:var(--success);font-size:10px;margin-top:2px;flex-shrink:0}
+
+    /* Progress */
+    #prog{display:none;margin-top:1.5rem}
+    .prog-bar-wrap{background:var(--surface2);border-radius:100px;height:5px;overflow:hidden;margin-bottom:1rem}
+    .prog-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:100px;width:0%;transition:width .6s ease}
+    .steps{display:flex;flex-direction:column;gap:8px}
+    .step{display:flex;align-items:center;gap:10px;font-size:.82rem;color:var(--muted);transition:color .3s}
+    .step.active{color:var(--text)}.step.done{color:var(--success)}
+    .step-ic{width:20px;height:20px;border-radius:50%;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;transition:all .3s}
+    .step.active .step-ic{border-color:var(--accent);color:var(--accent);animation:ring 1.5s linear infinite}
+    .step.done .step-ic{background:var(--success);border-color:var(--success);color:#fff}
+    @keyframes ring{0%{box-shadow:0 0 0 0 rgba(59,130,246,.4)}50%{box-shadow:0 0 0 4px rgba(59,130,246,0)}100%{box-shadow:0 0 0 0 rgba(59,130,246,0)}}
+
+    /* Download btn */
+    .btn-dl{display:none;width:100%;margin-top:1.2rem;background:linear-gradient(135deg,var(--success),#059669);border:none;border-radius:8px;color:#fff;font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;letter-spacing:.06em;padding:13px;cursor:pointer;align-items:center;justify-content:center;gap:8px;transition:opacity .2s}
+    .btn-dl:hover{opacity:.9}.btn-dl.show{display:flex}
+
+    /* Error */
+    .err{display:none;margin-top:.8rem;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:6px;padding:8px 12px;font-size:.8rem;color:#fca5a5}
+
+    .footer{text-align:center;margin-top:1.5rem;font-size:.68rem;color:var(--muted);line-height:1.8}
+    .footer a{color:var(--muted);text-decoration:none}.footer a:hover{color:var(--accent2)}
+    @media(max-width:480px){.card{padding:1.5rem}}
   </style>
 </head>
 <body>
 <div class="grid-bg"></div>
-<div class="container">
+<div class="wrap">
 
-  <div class="header">
-    <div class="badge">Secure &amp; Trusted Tool</div>
+  <div class="hdr">
+    <div class="badge">Live Portal Automation</div>
     <h1>Smart <span>26AS</span><br/>Auto Downloader</h1>
-    <p class="subtitle">Convert Income Tax Form 26AS into fully editable Excel — section-wise, party-wise, FY-wise</p>
-
+    <p class="subtitle">Enter your Income Tax Portal credentials — we log in, fetch your 26AS and give you a clean formatted Excel instantly</p>
     <button class="author-tab-btn" onclick="toggleAuthor()">About Author</button>
     <div class="author-popup" id="author-popup">
-      <div class="author-popup-name">Seema Soni</div>
-      <div class="author-popup-li"><a href="https://www.linkedin.com/in/seema-soni/" target="_blank">linkedin.com/in/seema-soni ↗</a></div>
-    </div>
-
-    <div class="trust-row">
-      <span class="trust-badge">No Data Stored</span>
-      <span class="trust-badge">Session Encrypted</span>
-      <span class="trust-badge">Auto Session Destroy</span>
+      <div class="author-name">Seema Soni</div>
+      <div class="author-li"><a href="https://www.linkedin.com/in/seema-soni/" target="_blank">linkedin.com/in/seema-soni ↗</a></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="year-row">
-      <div class="select-wrap">
-        <label>Financial Year</label>
-        <select id="ay-select"></select>
+
+    <!-- AY Selection -->
+    <div class="field">
+      <label class="lbl">Assessment Year</label>
+      <div class="sel-wrap input-wrap">
+        <span class="input-icon">📅</span>
+        <select id="ay-sel"></select>
       </div>
     </div>
 
-    <label class="multi-year">
-      <input type="checkbox" id="multi-year-cb"/>
-      Enable multi-year batch download
-    </label>
-
-    <div id="login-form">
-      <div class="field">
-        <label>Income Tax Login ID (PAN / User ID)</label>
-        <div class="input-wrap">
-          <span class="input-icon">👤</span>
-          <input type="text" id="login-id" placeholder="Enter PAN or User ID" autocomplete="off"/>
-        </div>
+    <!-- Login ID -->
+    <div class="field">
+      <label class="lbl">Income Tax Login ID (PAN / User ID)</label>
+      <div class="input-wrap">
+        <span class="input-icon">👤</span>
+        <input type="text" id="lid" placeholder="Enter PAN or User ID" autocomplete="off" spellcheck="false"/>
       </div>
-      <div class="field">
-        <label>Password</label>
-        <div class="input-wrap">
-          <span class="input-icon">🔒</span>
-          <input type="password" id="password" placeholder="Enter your password"/>
-          <button class="eye-btn" onclick="togglePwd()">👁</button>
-        </div>
-      </div>
-      <button class="btn-go" id="btn-go" onclick="startProcess()">GO — Extract 26AS</button>
-      <div class="security-note">
-        <span class="dot">●</span>
-        <span>Your credentials are used only to process your request and are <strong>never stored, logged, or shared</strong>. The session is permanently destroyed after your Excel is generated.</span>
-      </div>
-      <div class="error-msg" id="error-msg"></div>
     </div>
 
-    <div id="progress-section">
-      <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <!-- Password -->
+    <div class="field">
+      <label class="lbl">Password</label>
+      <div class="input-wrap">
+        <span class="input-icon">🔒</span>
+        <input type="password" id="pwd" placeholder="Enter your password"/>
+        <button class="eye-btn" onclick="togglePwd()" type="button">👁</button>
+      </div>
+    </div>
+
+    <button class="btn-go" id="btn-go" onclick="extract()">
+      ⚡ Extract 26AS Now
+    </button>
+
+    <div class="sec-note">
+      <span class="dot">●</span>
+      <span>Your credentials are used <strong>only to log in and fetch your data</strong>. They are never stored, logged or shared. Session is destroyed immediately after your Excel is ready.</span>
+    </div>
+
+    <div class="err" id="err"></div>
+
+    <!-- Progress -->
+    <div id="prog">
+      <div class="prog-bar-wrap"><div class="prog-bar" id="prog-bar"></div></div>
       <div class="steps">
-        <div class="step" id="step-login"><div class="step-icon" id="si-login">1</div><span>Authenticating with Income Tax Portal...</span></div>
-        <div class="step" id="step-fetch"><div class="step-icon" id="si-fetch">2</div><span>Fetching 26AS Data</span></div>
-        <div class="step" id="step-parse"><div class="step-icon" id="si-parse">3</div><span>Parsing &amp; Structuring Entries</span></div>
-        <div class="step" id="step-excel"><div class="step-icon" id="si-excel">4</div><span>Generating Excel Workbook</span></div>
+        <div class="step" id="s1"><div class="step-ic" id="ic1">1</div><span>Logging into Income Tax Portal...</span></div>
+        <div class="step" id="s2"><div class="step-ic" id="ic2">2</div><span>Opening Form 26AS on TRACES...</span></div>
+        <div class="step" id="s3"><div class="step-ic" id="ic3">3</div><span>Reading TDS / Transaction data...</span></div>
+        <div class="step" id="s4"><div class="step-ic" id="ic4">4</div><span>Generating clean Excel workbook...</span></div>
       </div>
-      <button class="btn-download" id="btn-download">⬇ Download Excel File</button>
-      <div class="error-msg" id="prog-error"></div>
+      <button class="btn-dl" id="btn-dl">⬇ Download Your 26AS Excel</button>
+      <div class="err" id="perr"></div>
     </div>
   </div>
 
   <div class="footer">
     &copy; 2025 Smart 26AS Auto Downloader &nbsp;&bull;&nbsp; Built by <a href="https://www.linkedin.com/in/seema-soni/" target="_blank">Seema Soni</a><br/>
-    Not affiliated with the Income Tax Department of India &nbsp;&bull;&nbsp; No data is stored on any server.
+    Not affiliated with the Income Tax Department of India &nbsp;&bull;&nbsp; No credentials stored.
   </div>
 </div>
 
 <script>
-  (function() {
-    const sel = document.getElementById('ay-select');
-    const now = new Date();
-    const m = now.getMonth() + 1;
-    const y = now.getFullYear();
-    const curFYStart = m >= 4 ? y : y - 1;
-    const maxFYStart = curFYStart + 1; // always 1 year ahead
+// ── Populate AY dropdown ──────────────────────────────────────────────────
+(function(){
+  const sel = document.getElementById('ay-sel');
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const y = now.getFullYear();
+  // AY = FY+1. Current FY starts April.
+  const curFY = m >= 4 ? y : y - 1;
+  const curAY = curFY + 1;
+  // Add upcoming + current + past back to 2001-02
+  for (let ay = curAY + 1; ay >= 2001; ay--) {
+    const val   = ay + '-' + String(ay).slice(2); // e.g. 2026-27 → wait, AY format is like 2026-27
+    // correct format: AY 2026-27
+    const ayStr = ay + '-' + String(ay+1-Math.floor(ay/100)*100).padStart(2,'0');
+    const opt = document.createElement('option');
+    opt.value = ayStr;
+    opt.textContent = ayStr === (curAY + '-' + String(curAY+1-Math.floor(curAY/100)*100).padStart(2,'0'))
+      ? `${ayStr} (Current AY)`
+      : ayStr;
+    if (ay === curAY) opt.selected = true;
+    sel.appendChild(opt);
+  }
+})();
 
-    for (let fy = maxFYStart; fy >= 2000; fy--) {
-      const val   = fy + '-' + String(fy + 1).slice(-2);
-      const label = fy === curFYStart
-        ? 'FY ' + fy + '\u2013' + String(fy+1).slice(-2) + ' (Current)'
-        : fy > curFYStart
-        ? 'FY ' + fy + '\u2013' + String(fy+1).slice(-2) + ' (Upcoming)'
-        : 'FY ' + fy + '\u2013' + String(fy+1).slice(-2);
-      const opt = document.createElement('option');
-      opt.value = val;
-      opt.textContent = label;
-      if (fy === curFYStart) opt.selected = true;
-      sel.appendChild(opt);
+function toggleAuthor(){ document.getElementById('author-popup').classList.toggle('open'); }
+function togglePwd(){ const p=document.getElementById('pwd'); p.type=p.type==='password'?'text':'password'; }
+
+function setStep(n, state){
+  const el = document.getElementById('s'+n);
+  const ic = document.getElementById('ic'+n);
+  el.className = 'step ' + state;
+  if(state==='done') ic.textContent = '✓';
+  else if(state==='active') ic.textContent = '⟳';
+  else ic.textContent = n;
+}
+function setBar(p){ document.getElementById('prog-bar').style.width = p+'%'; }
+function showErr(id, msg){ const e=document.getElementById(id); e.textContent='⚠ '+msg; e.style.display='block'; }
+function hideErr(id){ document.getElementById(id).style.display='none'; }
+
+async function extract(){
+  const lid = document.getElementById('lid').value.trim();
+  const pwd = document.getElementById('pwd').value;
+  const ay  = document.getElementById('ay-sel').value;
+  const err = document.getElementById('err');
+
+  hideErr('err'); hideErr('perr');
+  document.getElementById('btn-dl').classList.remove('show');
+
+  if(!lid){ showErr('err','Please enter your Login ID (PAN / User ID)'); return; }
+  if(!pwd){ showErr('err','Please enter your Password'); return; }
+
+  const btn = document.getElementById('btn-go');
+  btn.disabled = true;
+  btn.textContent = 'Processing...';
+  document.getElementById('prog').style.display = 'block';
+  [1,2,3,4].forEach(n => setStep(n,''));
+  setBar(0);
+
+  // Step 1
+  setStep(1,'active'); setBar(10);
+
+  try {
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: lid, password: pwd, ay })
+    });
+
+    // Step progression (simulate while waiting — actual work is server-side)
+    await sleep(2000); setStep(1,'done'); setStep(2,'active'); setBar(35);
+    await sleep(3000); setStep(2,'done'); setStep(3,'active'); setBar(65);
+    await sleep(2000); setStep(3,'done'); setStep(4,'active'); setBar(85);
+
+    if (!res.ok) {
+      const j = await res.json().catch(()=>({}));
+      throw new Error(j.message || 'Server error. Please try again.');
     }
-  })();
 
-  function toggleAuthor() {
-    const p = document.getElementById('author-popup');
-    p.classList.toggle('open');
+    // Check if response is Excel or error JSON
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const j = await res.json();
+      throw new Error(j.message || 'Extraction failed.');
+    }
+
+    const blob = await res.blob();
+    setStep(4,'done'); setBar(100);
+
+    const pan     = res.headers.get('X-Pan') || lid.toUpperCase();
+    const entries = res.headers.get('X-Entries') || '';
+
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href    = url;
+    a.download = `26AS_${pan}_AY${ay.replace('-','')}.xlsx`;
+
+    const dlBtn = document.getElementById('btn-dl');
+    dlBtn.classList.add('show');
+    dlBtn.textContent = `⬇ Download 26AS Excel (${entries ? entries+' entries' : pan})`;
+    dlBtn.onclick = () => a.click();
+
+  } catch(e) {
+    setBar(0);
+    [1,2,3,4].forEach(n => setStep(n,''));
+    showErr('perr', e.message || 'Something went wrong. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Extract 26AS Now';
   }
+}
 
-  function togglePwd() {
-    const p = document.getElementById('password');
-    p.type = p.type === 'password' ? 'text' : 'password';
-  }
-
-  function setStep(id, state) {
-    const el = document.getElementById(id);
-    const si = document.getElementById('si-' + id.replace('step-',''));
-    el.className = 'step ' + state;
-    if (state === 'done') si.textContent = '\u2713';
-    else if (state === 'active') si.textContent = '\u27F3';
-  }
-
-  function setProgress(p) { document.getElementById('progress-bar').style.width = p + '%'; }
-
-  function showError(msg) {
-    const el = document.getElementById('prog-error');
-    el.textContent = '\u26A0 ' + msg;
-    el.style.display = 'block';
-  }
-
-  async function startProcess() {
-    const loginId  = document.getElementById('login-id').value.trim();
-    const password = document.getElementById('password').value;
-    const fy       = document.getElementById('ay-select').value;
-    const errEl    = document.getElementById('error-msg');
-    if (!loginId)  { errEl.textContent = 'Please enter your Login ID';  errEl.style.display = 'block'; return; }
-    if (!password) { errEl.textContent = 'Please enter your Password';  errEl.style.display = 'block'; return; }
-    errEl.style.display = 'none';
-    document.getElementById('btn-go').disabled = true;
-    document.getElementById('btn-go').textContent = 'Processing...';
-    document.getElementById('progress-section').style.display = 'block';
-    setStep('step-login','active'); setProgress(15);
-    try {
-      const r1 = await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({loginId,password,ay:fy})});
-      const d1 = await r1.json();
-      if (!d1.success) { showError(d1.message||'Login failed'); resetBtn(); return; }
-      setStep('step-login','done'); setProgress(35);
-      setStep('step-fetch','active');
-      const r2 = await fetch('/api/fetch-26as',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:d1.sessionId,ay:fy})});
-      const d2 = await r2.json();
-      if (!d2.success) { showError(d2.message||'Failed to fetch data'); resetBtn(); return; }
-      setStep('step-fetch','done'); setProgress(65);
-      setStep('step-parse','active');
-      await sleep(600);
-      setStep('step-parse','done'); setProgress(80);
-      setStep('step-excel','active');
-      const r3 = await fetch('/api/generate-excel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:d1.sessionId,ay:fy,pan:loginId.toUpperCase()})});
-      if (!r3.ok) { showError('Excel generation failed'); resetBtn(); return; }
-      setStep('step-excel','done'); setProgress(100);
-      const blob = await r3.blob();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = '26AS_' + loginId.toUpperCase() + '_FY' + fy + '.xlsx';
-      const btn = document.getElementById('btn-download');
-      btn.style.display = 'flex';
-      btn.onclick = () => a.click();
-    } catch(e) { showError('Connection error: ' + e.message); resetBtn(); }
-  }
-
-  function resetBtn() {
-    const b = document.getElementById('btn-go');
-    b.disabled = false;
-    b.textContent = 'GO \u2014 Extract 26AS';
-  }
-
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 </script>
 </body>
 </html>
